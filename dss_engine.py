@@ -112,12 +112,40 @@ def get_demo_data():
     return df, weights, criteria_types
 
 
-if __name__ == "__main__":
-    df, weights, types = get_demo_data()
-    dm = run_decision_matrix(df, weights, types)
-    tp = run_topsis(df, weights, types)
+def get_random_data(num_alts=4, num_crits=4):
+    scenarios = [
+        ("Apex Logistics", "Selecting the best shipping carrier based on freight cost, delivery speed, reliability, and tracking quality."),
+        ("MediCare Hospital", "Choosing the optimal location for a new medical branch considering setup cost, population reach, accessibility, and competition."),
+        ("FutureTech University", "Evaluating e-registration software platforms based on licensing cost, deployment time, system uptime, and user satisfaction."),
+        ("Delta Manufacturing", "Selecting the best raw material supplier balancing unit price, lead time, material quality, and defect risk."),
+    ]
+    company, problem = scenarios[np.random.randint(0, len(scenarios))]
 
-    print("=== Decision Matrix Result ===")
-    print(dm["result"])
-    print("\n=== TOPSIS Result ===")
-    print(tp["result"])
+    alt_names = [f"Option {chr(65 + i)}" for i in range(num_alts)]
+    possible_criteria = [
+        ("Cost ($)", "cost", 200, 2000),
+        ("Delivery Time (Days)", "cost", 2, 20),
+        ("Quality Score (1-100)", "benefit", 55, 99),
+        ("Reliability (1-10)", "benefit", 5.0, 9.9),
+        ("Risk Level (1-10)", "cost", 1.0, 8.5),
+        ("Expected ROI (%)", "benefit", 10, 45),
+    ]
+    chosen_indices = np.random.choice(len(possible_criteria), size=min(num_crits, len(possible_criteria)), replace=False)
+    selected_crits = [possible_criteria[i] for i in chosen_indices]
+
+    data = {}
+    criteria_types = {}
+    raw_weights = np.random.dirichlet(np.ones(len(selected_crits)))
+    weights = {}
+
+    for idx, (cname, ctype, low, high) in enumerate(selected_crits):
+        if isinstance(low, float):
+            data[cname] = np.round(np.random.uniform(low, high, size=num_alts), 1)
+        else:
+            data[cname] = np.random.randint(low, high + 1, size=num_alts)
+        criteria_types[cname] = ctype
+        weights[cname] = round(float(raw_weights[idx]), 2)
+
+    df = pd.DataFrame(data, index=alt_names)
+    df.index.name = "Alternative"
+    return company, problem, df, weights, criteria_types

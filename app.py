@@ -2,7 +2,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
-from dss_engine import get_demo_data, run_decision_matrix, run_topsis
+from dss_engine import get_demo_data, get_random_data, run_decision_matrix, run_topsis
 
 # ==========================================
 # 1. Page Config & Custom CSS
@@ -116,6 +116,18 @@ def load_novapay_demo():
         del st.session_state["show_results"]
 
 
+def load_random_scenario():
+    company, problem, df, weights, types = get_random_data(num_alts=4, num_crits=4)
+    st.session_state.company_name = company
+    st.session_state.problem_desc = problem
+    st.session_state.alt_names_list = list(df.index)
+    st.session_state.crit_names_list = list(df.columns)
+    st.session_state.df = df
+    st.session_state.weights = weights
+    st.session_state.types = types
+    st.session_state.show_results = True
+
+
 if "initialized" not in st.session_state:
     reset_to_blank(3, 3)
     st.session_state.initialized = True
@@ -139,10 +151,14 @@ with st.sidebar:
         load_novapay_demo()
         st.rerun()
 
+    if st.button("🎲 Generate Random Problem", use_container_width=True):
+        load_random_scenario()
+        st.rerun()
+
     st.divider()
     st.info(
         "💡 **How to Use:**\n"
-        "1. Enter the company name and business problem.\n"
+        "1. Enter the company name and business problem (or click **Generate Random Problem**).\n"
         "2. Set the number and names of alternatives & criteria.\n"
         "3. Input weights, goals, and performance values.\n"
         "4. Click **Calculate** to view rankings & insights."
@@ -365,8 +381,7 @@ if run_btn or "show_results" in st.session_state:
     if (edited_df <= 0).any().any():
         st.error(
             "⚠️ Please enter values greater than 0 in all table cells before"
-            " clicking Calculate (or click 'Load NovaPay Team Case' in the"
-            " sidebar to test a ready example)."
+            " clicking Calculate (or use the sidebar buttons to load a case)."
         )
     elif not selected_methods:
         st.error("⚠️ Please select at least one decision technique.")
