@@ -143,6 +143,24 @@ def load_random_scenario():
     st.session_state.show_results = True
 
 
+def compute_raw_dream_nightmare(df, criteria_types):
+    raw_dream = {}
+    raw_nightmare = {}
+    for col in df.columns:
+        if criteria_types.get(col, "benefit") == "benefit":
+            raw_dream[col] = df[col].max()
+            raw_nightmare[col] = df[col].min()
+        else:
+            raw_dream[col] = df[col].min()
+            raw_nightmare[col] = df[col].max()
+    raw_ideal_df = pd.DataFrame(
+        [raw_dream, raw_nightmare],
+        index=["Dream Option (A+) — Best Raw", "Nightmare Option (A-) — Worst Raw"],
+    )
+    raw_ideal_df.index.name = "Benchmark"
+    return raw_ideal_df
+
+
 if "initialized" not in st.session_state:
     reset_to_blank(3, 3)
     st.session_state.initialized = True
@@ -350,6 +368,14 @@ with st.expander("📊 Section B: Data Input & Criteria Weights", expanded=True)
         use_container_width=True,
     )
 
+    # Instant Raw Dream (A+) & Nightmare (A-) preview right after entering numbers (before normalization)
+    if not edited_df.isna().any().any() and (edited_df > 0).any().any():
+        st.markdown(
+            "**3️⃣ Instant Benchmark Preview (Before Normalization): Raw Dream ($A^+$) & Nightmare ($A^-$)**"
+        )
+        raw_ideal_preview = compute_raw_dream_nightmare(edited_df, current_types)
+        st.dataframe(raw_ideal_preview, use_container_width=True)
+
 # ==========================================
 # 7. Section C: Apply Decision Techniques
 # ==========================================
@@ -442,10 +468,9 @@ if run_btn or "show_results" in st.session_state:
         )
 
         with tab1:
-            # Step 4 of TOPSIS comes FIRST before final ranking: Dream (A+) & Nightmare (A-)
             if topsis_res:
                 st.markdown(
-                    "#### 🌟 Step 1: TOPSIS Ideal Solutions — Dream ($A^+$) & Nightmare ($A^-$)"
+                    "#### 🌟 TOPSIS Weighted Ideal Solutions — Dream ($A^+$) & Nightmare ($A^-$)"
                 )
                 ideal_df = pd.DataFrame(
                     [topsis_res["ideal_best"], topsis_res["ideal_worst"]],
@@ -540,6 +565,11 @@ if run_btn or "show_results" in st.session_state:
 
             if topsis_res:
                 st.markdown("### 2️⃣ TOPSIS Intermediate Tables")
+                st.write("**Step 1: Raw Dream ($A^+$) & Nightmare ($A^-$) (Before Normalization):**")
+                st.dataframe(
+                    compute_raw_dream_nightmare(edited_df, current_types),
+                    use_container_width=True,
+                )
                 c_tp1, c_tp2 = st.columns(2)
                 with c_tp1:
                     st.write("**Step 2: Vector Normalized Matrix:**")
@@ -549,7 +579,7 @@ if run_btn or "show_results" in st.session_state:
                     st.dataframe(topsis_res["weighted"], use_container_width=True)
 
                 st.markdown(
-                    "#### 🌟 Step 4: Ideal Best (Dream $A^+$) & Ideal Worst (Nightmare $A^-$)"
+                    "#### 🌟 Step 4: Weighted Ideal Best (Dream $A^+$) & Ideal Worst (Nightmare $A^-$)"
                 )
                 ideal_math_df = pd.DataFrame(
                     [topsis_res["ideal_best"], topsis_res["ideal_worst"]],
