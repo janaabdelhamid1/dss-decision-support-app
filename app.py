@@ -168,7 +168,6 @@ def compute_sensitivity_data(df, base_weights, criteria_types, target_crit):
     other_crits = [c for c in df.columns if c != target_crit]
     other_sum = sum(norm_base[c] for c in other_crits)
 
-    # Fine steps (1% increments from 10% to 50%) to detect exact crossover point
     weight_steps = list(range(10, 51, 1))
     rows = []
     winners_by_pct = {}
@@ -187,17 +186,15 @@ def compute_sensitivity_data(df, base_weights, criteria_types, target_crit):
         sim_res = sim_out["result"]
         winners_by_pct[pct] = sim_out["best"]
 
-        if pct % 5 == 0:
-            for alt in df.index:
-                rows.append(
-                    {
-                        "Weight (%)": pct,
-                        "Alternative": alt,
-                        "Closeness C": float(sim_res.loc[alt, "C (Closeness)"]),
-                    }
-                )
+        for alt in df.index:
+            rows.append(
+                {
+                    "Weight (%)": pct,
+                    "Alternative": alt,
+                    "Closeness C": float(sim_res.loc[alt, "C (Closeness)"]),
+                }
+            )
 
-    # Find first weight percentage where the #1 winner changes from the 10% winner
     initial_winner = winners_by_pct[10]
     crossover_pct = None
     crossover_winner = None
@@ -600,45 +597,57 @@ if run_btn or "show_results" in st.session_state:
 
             if topsis_res:
                 st.divider()
-                st.subheader("📉 Sensitivity Analysis: How Closeness (C) Changes with Criterion Weight")
-                sens_crit = st.selectbox(
-                    "Select Criterion to Vary Weight (10% to 50%):",
-                    options=list(edited_df.columns),
-                    index=0,
-                )
-                sens_df, crossover_pct, crossover_winner = compute_sensitivity_data(
-                    edited_df, current_weights, current_types, sens_crit
-                )
-                fig_sens = px.line(
-                    sens_df,
-                    x="Weight (%)",
-                    y="Closeness C",
-                    color="Alternative",
-                    markers=True,
-                    title=f"How the closeness coefficient changes with the {sens_crit} weight",
-                )
-                fig_sens.update_traces(line=dict(width=3), marker=dict(size=8))
-                fig_sens.update_layout(
-                    yaxis=dict(range=[0, 1.05]),
-                    xaxis=dict(tickmode="linear", tick0=10, dtick=5),
-                    legend=dict(
-                        orientation="h",
-                        yanchor="bottom",
-                        y=-0.25,
-                        xanchor="left",
-                        x=0,
-                    ),
-                )
-                if crossover_pct is not None:
-                    fig_sens.add_vline(
-                        x=crossover_pct,
-                        line_dash="dash",
-                        line_color="#ea580c",
-                        annotation_text=f"{crossover_winner} overtakes ≈ {crossover_pct}%",
-                        annotation_position="top left",
-                        annotation_font_color="#ea580c",
-                    )
-                st.plotly_chart(fig_sens, use_container_width=True)
+                st.subheader("📉 Sensitivity Analysis Across All Criteria (Weight 10% to 50%)")
+                crit_list = list(edited_df.columns)
+                for row_start in range(0, len(crit_list), 2):
+                    row_crits = crit_list[row_start : row_start + 2]
+                    sens_cols = st.columns(len(row_crits))
+                    for col_i, crit_name in enumerate(row_crits):
+                        with sens_cols[col_i]:
+                            sens_df, crossover_pct, crossover_winner = (
+                                compute_sensitivity_data(
+                                    edited_df,
+                                    current_weights,
+                                    current_types,
+                                    crit_name,
+                                )
+                            )
+                            fig_sens = px.line(
+                                sens_df,
+                                x="Weight (%)",
+                                y="Closeness C",
+                                color="Alternative",
+                                title=f"Closeness (C) vs. {crit_name} Weight (%)",
+                            )
+                            # Add markers only every 5% for clean look while keeping 1% curve precision
+                            for trace in fig_sens.data:
+                                trace.mode = "lines+markers"
+                                trace.marker.size = [
+                                    7 if x % 5 == 0 else 0 for x in trace.x
+                                ]
+                                trace.line.width = 3
+
+                            fig_sens.update_layout(
+                                yaxis=dict(range=[0, 1.05]),
+                                xaxis=dict(tickmode="linear", tick0=10, dtick=5),
+                                legend=dict(
+                                    orientation="h",
+                                    yanchor="bottom",
+                                    y=-0.3,
+                                    xanchor="left",
+                                    x=0,
+                                ),
+                            )
+                            if crossover_pct is not None:
+                                fig_sens.add_vline(
+                                    x=crossover_pct,
+                                    line_dash="dash",
+                                    line_color="#ea580c",
+                                    annotation_text=f"{crossover_winner} overtakes ≈ {crossover_pct}%",
+                                    annotation_position="top left",
+                                    annotation_font_color="#ea580c",
+                                )
+                            st.plotly_chart(fig_sens, use_container_width=True)
 
         with tab3:
             if dm_res:
