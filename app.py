@@ -77,7 +77,16 @@ st.markdown(
 # ==========================================
 # 2. Initialization Functions
 # ==========================================
+def clear_input_state():
+    for k in list(st.session_state.keys()):
+        if k.startswith(("alt_input_", "crit_input_", "w_box_", "t_box_", "editor_", "num_alts_", "num_crits_")):
+            del st.session_state[k]
+    st.session_state.widget_v = st.session_state.get("widget_v", 0) + 1
+    st.session_state.editor_v = st.session_state.get("editor_v", 0) + 1
+
+
 def reset_to_blank(num_alts=3, num_crits=3):
+    clear_input_state()
     alt_names = [f"Alternative {i+1}" for i in range(num_alts)]
     crit_names = [f"Criterion {j+1}" for j in range(num_crits)]
     data = {c: [0.0] * num_alts for c in crit_names}
@@ -100,6 +109,7 @@ def reset_to_blank(num_alts=3, num_crits=3):
 
 
 def load_novapay_demo():
+    clear_input_state()
     df, weights, types = get_demo_data()
     st.session_state.company_name = "NovaPay (FinTech)"
     st.session_state.problem_desc = (
@@ -117,13 +127,14 @@ def load_novapay_demo():
 
 
 def load_random_scenario():
+    clear_input_state()
     company, problem, df, weights, types = get_random_data(num_alts=4, num_crits=4)
     st.session_state.company_name = company
     st.session_state.problem_desc = problem
     st.session_state.alt_names_list = list(df.index)
     st.session_state.crit_names_list = list(df.columns)
     st.session_state.df = df
-    st.session_state.weights = weights
+    st.session_state.weights = {c: max(0.05, float(w)) for c, w in weights.items()}
     st.session_state.types = types
     st.session_state.show_results = True
 
@@ -131,6 +142,8 @@ def load_random_scenario():
 if "initialized" not in st.session_state:
     reset_to_blank(3, 3)
     st.session_state.initialized = True
+
+v = st.session_state.get("widget_v", 0)
 
 # ==========================================
 # 3. Sidebar (Control Panel)
@@ -212,6 +225,7 @@ with st.container(border=True):
             max_value=10,
             value=len(st.session_state.alt_names_list),
             step=1,
+            key=f"num_alts_{v}",
         )
         new_alt_names = []
         for i in range(int(num_alts)):
@@ -223,7 +237,7 @@ with st.container(border=True):
             name = st.text_input(
                 f"Alternative #{i+1} Name",
                 value=default_name,
-                key=f"alt_input_{i}",
+                key=f"alt_input_{v}_{i}",
             )
             new_alt_names.append(name if name.strip() else f"Alternative {i+1}")
 
@@ -235,6 +249,7 @@ with st.container(border=True):
             max_value=10,
             value=len(st.session_state.crit_names_list),
             step=1,
+            key=f"num_crits_{v}",
         )
         new_crit_names = []
         for j in range(int(num_crits)):
@@ -246,7 +261,7 @@ with st.container(border=True):
             cname = st.text_input(
                 f"Criterion #{j+1} Name (e.g., Cost, Quality, Time)",
                 value=default_cname,
-                key=f"crit_input_{j}",
+                key=f"crit_input_{v}_{j}",
             )
             new_crit_names.append(
                 cname if cname.strip() else f"Criterion {j+1}"
@@ -303,6 +318,7 @@ with st.container(border=True):
         st.session_state.types = updated_t
         st.session_state.alt_names_list = new_alt_names
         st.session_state.crit_names_list = new_crit_names
+        st.session_state.editor_v = st.session_state.get("editor_v", 0) + 1
         st.rerun()
 
 # ==========================================
@@ -318,13 +334,17 @@ with st.container(border=True):
     for idx, col_name in enumerate(st.session_state.crit_names_list):
         with cols[idx]:
             st.markdown(f"**{col_name}**")
+            safe_w = min(
+                1.0,
+                max(0.01, float(st.session_state.weights.get(col_name, 0.25))),
+            )
             w = st.number_input(
                 "Weight",
                 min_value=0.01,
                 max_value=1.0,
-                value=float(st.session_state.weights.get(col_name, 0.25)),
+                value=safe_w,
                 step=0.05,
-                key=f"w_box_{idx}_{col_name}",
+                key=f"w_box_{v}_{idx}_{col_name}",
             )
             t = st.selectbox(
                 "Type",
@@ -335,7 +355,7 @@ with st.container(border=True):
                 index=0
                 if st.session_state.types.get(col_name, "benefit") == "benefit"
                 else 1,
-                key=f"t_box_{idx}_{col_name}",
+                key=f"t_box_{v}_{idx}_{col_name}",
             )
             current_weights[col_name] = w
             current_types[col_name] = t
@@ -354,7 +374,11 @@ with st.container(border=True):
         "**2️⃣ Enter Values for Each Alternative (Cost, Quality, Time, Risk,"
         " etc.):**"
     )
-    edited_df = st.data_editor(st.session_state.df, use_container_width=True)
+    edited_df = st.data_editor(
+        st.session_state.df,
+        key=f"editor_{st.session_state.get('editor_v', 0)}",
+        use_container_width=True,
+    )
 
 # ==========================================
 # 7. Section C: Apply Decision Techniques
@@ -378,7 +402,7 @@ with st.container(border=True):
 # 8. Section D: Results & Recommendation
 # ==========================================
 if run_btn or "show_results" in st.session_state:
-    if (edited_df <= 0).any().any():
+    if edited_df.isna().any().any() or (edited_df <= 0).any().any():
         st.error(
             "⚠️ Please enter values greater than 0 in all table cells before"
             " clicking Calculate (or use the sidebar buttons to load a case)."
@@ -465,7 +489,9 @@ if run_btn or "show_results" in st.session_state:
                         title="Decision Matrix Score Comparison",
                     )
                     fig1.update_traces(textposition="outside")
-                    fig1.update_layout(showlegend=False)
+                    fig1.update_layout(
+                        showlegend=False, yaxis=dict(range=[0, 1.1])
+                    )
                     st.plotly_chart(fig1, use_container_width=True)
                 c_i += 1
 
@@ -482,7 +508,9 @@ if run_btn or "show_results" in st.session_state:
                         title="TOPSIS Closeness Coefficient (C)",
                     )
                     fig2.update_traces(textposition="outside")
-                    fig2.update_layout(showlegend=False)
+                    fig2.update_layout(
+                        showlegend=False, yaxis=dict(range=[0, 1.1])
+                    )
                     st.plotly_chart(fig2, use_container_width=True)
 
             if dm_res:
