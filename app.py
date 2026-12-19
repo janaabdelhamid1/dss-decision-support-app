@@ -168,8 +168,11 @@ def compute_sensitivity_data(df, base_weights, criteria_types, target_crit):
     other_crits = [c for c in df.columns if c != target_crit]
     other_sum = sum(norm_base[c] for c in other_crits)
 
-    weight_steps = list(range(10, 55, 5))  # 10% to 50%
+    # Fine steps (1% increments from 10% to 50%) to detect exact crossover point
+    weight_steps = list(range(10, 51, 1))
     rows = []
+    winners_by_pct = {}
+
     for pct in weight_steps:
         w_target = pct / 100.0
         rem = 1.0 - w_target
@@ -180,16 +183,31 @@ def compute_sensitivity_data(df, base_weights, criteria_types, target_crit):
             else:
                 sim_weights[c] = rem / len(other_crits)
 
-        sim_res = run_topsis(df, sim_weights, criteria_types)["result"]
-        for alt in df.index:
-            rows.append(
-                {
-                    "Weight (%)": pct,
-                    "Alternative": alt,
-                    "Closeness C": float(sim_res.loc[alt, "C (Closeness)"]),
-                }
-            )
-    return pd.DataFrame(rows), norm_base[target_crit] * 100.0
+        sim_out = run_topsis(df, sim_weights, criteria_types)
+        sim_res = sim_out["result"]
+        winners_by_pct[pct] = sim_out["best"]
+
+        if pct % 5 == 0:
+            for alt in df.index:
+                rows.append(
+                    {
+                        "Weight (%)": pct,
+                        "Alternative": alt,
+                        "Closeness C": float(sim_res.loc[alt, "C (Closeness)"]),
+                    }
+                )
+
+    # Find first weight percentage where the #1 winner changes from the 10% winner
+    initial_winner = winners_by_pct[10]
+    crossover_pct = None
+    crossover_winner = None
+    for pct in weight_steps:
+        if winners_by_pct[pct] != initial_winner:
+            crossover_pct = pct
+            crossover_winner = winners_by_pct[pct]
+            break
+
+    return pd.DataFrame(rows), crossover_pct, crossover_winner
 
 
 if "initialized" not in st.session_state:
@@ -563,48 +581,7 @@ if run_btn or "show_results" in st.session_state:
                     )
 
         with tab2:
-            # Individual graph for each alternative across all criteria
-            st.subheader("📊 Individual Performance Graph per Alternative (Normalized 0–1)")
-            norm_alt_df = pd.DataFrame(index=edited_df.index)
-            for col in edited_df.columns:
-                if current_types.get(col, "benefit") == "benefit":
-                    norm_alt_df[col] = edited_df[col] / edited_df[col].max()
-                else:
-                    norm_alt_df[col] = edited_df[col].min() / edited_df[col]
-
-            alt_list = list(norm_alt_df.index)
-            palette = px.colors.qualitative.Set2
-            for row_start in range(0, len(alt_list), 2):
-                row_alts = alt_list[row_start : row_start + 2]
-                alt_cols = st.columns(len(row_alts))
-                for idx_in_row, alt_name in enumerate(row_alts):
-                    with alt_cols[idx_in_row]:
-                        alt_scores = norm_alt_df.loc[alt_name].round(3)
-                        single_df = pd.DataFrame(
-                            {
-                                "Criterion": alt_scores.index,
-                                "Normalized Score": alt_scores.values,
-                            }
-                        )
-                        bar_color = palette[(row_start + idx_in_row) % len(palette)]
-                        fig_single = px.bar(
-                            single_df,
-                            x="Criterion",
-                            y="Normalized Score",
-                            text="Normalized Score",
-                            title=f"📌 {alt_name} — Criteria Breakdown",
-                            color_discrete_sequence=[bar_color],
-                        )
-                        fig_single.update_traces(textposition="outside")
-                        fig_single.update_layout(
-                            showlegend=False,
-                            yaxis=dict(range=[0, 1.15]),
-                            xaxis_title="",
-                        )
-                        st.plotly_chart(fig_single, use_container_width=True)
-
             if dm_res:
-                st.divider()
                 st.subheader("🕸️ Multi-Criteria Profile Radar Chart (Normalized Performance)")
                 norm_radar = dm_res["normalized"]
                 fig_radar = go.Figure()
@@ -629,7 +606,7 @@ if run_btn or "show_results" in st.session_state:
                     options=list(edited_df.columns),
                     index=0,
                 )
-                sens_df, current_pct = compute_sensitivity_data(
+                sens_df, crossover_pct, crossover_winner = compute_sensitivity_data(
                     edited_df, current_weights, current_types, sens_crit
                 )
                 fig_sens = px.line(
@@ -638,21 +615,28 @@ if run_btn or "show_results" in st.session_state:
                     y="Closeness C",
                     color="Alternative",
                     markers=True,
-                    title=f"How TOPSIS Closeness Coefficient (C) Changes with Weight of {sens_crit} (%)",
+                    title=f"How the closeness coefficient changes with the {sens_crit} weight",
                 )
                 fig_sens.update_traces(line=dict(width=3), marker=dict(size=8))
                 fig_sens.update_layout(
                     yaxis=dict(range=[0, 1.05]),
                     xaxis=dict(tickmode="linear", tick0=10, dtick=5),
-                    legend=dict(orientation="h", yanchor="bottom", y=-0.25, xanchor="left", x=0),
+                    legend=dict(
+                        orientation="h",
+                        yanchor="bottom",
+                        y=-0.25,
+                        xanchor="left",
+                        x=0,
+                    ),
                 )
-                if 10 <= current_pct <= 50:
+                if crossover_pct is not None:
                     fig_sens.add_vline(
-                        x=current_pct,
+                        x=crossover_pct,
                         line_dash="dash",
                         line_color="#ea580c",
-                        annotation_text=f"Current Weight ≈ {current_pct:.0f}%",
-                        annotation_position="top right",
+                        annotation_text=f"{crossover_winner} overtakes ≈ {crossover_pct}%",
+                        annotation_position="top left",
+                        annotation_font_color="#ea580c",
                     )
                 st.plotly_chart(fig_sens, use_container_width=True)
 
