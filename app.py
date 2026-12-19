@@ -80,7 +80,15 @@ st.markdown(
 def clear_input_state():
     for k in list(st.session_state.keys()):
         if k.startswith(
-            ("alt_input_", "crit_input_", "w_box_", "t_box_", "editor_", "num_alts_", "num_crits_")
+            (
+                "alt_input_",
+                "crit_input_",
+                "w_box_",
+                "t_box_",
+                "editor_",
+                "num_alts_",
+                "num_crits_",
+            )
         ):
             del st.session_state[k]
     st.session_state.widget_v = st.session_state.get("widget_v", 0) + 1
@@ -288,7 +296,9 @@ with st.expander("📌 Section A: Problem Definition & Model Setup", expanded=Tr
 # 6. Section B: Data Input & Criteria Weights
 # ==========================================
 with st.expander("📊 Section B: Data Input & Criteria Weights", expanded=True):
-    st.markdown("**1️⃣ Set Criteria Weights & Direction (Benefit ↑ = Higher is better | Cost ↓ = Lower is better):**")
+    st.markdown(
+        "**1️⃣ Set Criteria Weights & Direction (Benefit ↑ = Higher is better | Cost ↓ = Lower is better):**"
+    )
     cols = st.columns(len(st.session_state.crit_names_list))
     current_weights = {}
     current_types = {}
@@ -455,21 +465,8 @@ if run_btn or "show_results" in st.session_state:
 
             if topsis_res:
                 with r_cols[c_i]:
-                    st.subheader("2️⃣ TOPSIS Ranking (Dream A+ vs Nightmare A-)")
+                    st.subheader("2️⃣ TOPSIS Ranking")
                     st.dataframe(topsis_res["result"], use_container_width=True)
-
-                    st.markdown("##### 🌟 Ideal Solutions: Dream (A+) & Nightmare (A-)")
-                    ideal_df = pd.DataFrame(
-                        [topsis_res["ideal_best"], topsis_res["ideal_worst"]],
-                        index=[
-                            "Dream Option (A+) — Best",
-                            "Nightmare Option (A-) — Worst",
-                        ],
-                    )
-                    st.dataframe(
-                        ideal_df.style.format("{:.4f}"), use_container_width=True
-                    )
-
                     fig2 = px.bar(
                         topsis_res["result"].reset_index(),
                         x="Alternative",
@@ -483,6 +480,19 @@ if run_btn or "show_results" in st.session_state:
                         showlegend=False, yaxis=dict(range=[0, 1.1])
                     )
                     st.plotly_chart(fig2, use_container_width=True)
+
+            if topsis_res:
+                st.markdown(
+                    "#### 🌟 TOPSIS Ideal Solutions: Dream ($A^+$) & Nightmare ($A^-$)"
+                )
+                ideal_df = pd.DataFrame(
+                    [topsis_res["ideal_best"], topsis_res["ideal_worst"]],
+                    index=["Dream (A+)", "Nightmare (A-)"],
+                )
+                ideal_df.index.name = "Solution"
+                st.dataframe(
+                    ideal_df.style.format("{:.4f}"), use_container_width=True
+                )
 
             if dm_res and topsis_res:
                 st.subheader("🧠 Joint Analytical Recommendation & Comparison")
@@ -536,14 +546,14 @@ if run_btn or "show_results" in st.session_state:
                     st.write("**Weighted Normalized Matrix:**")
                     st.dataframe(topsis_res["weighted"], use_container_width=True)
 
-                st.markdown("#### 🌟 Ideal Best (Dream A+) & Ideal Worst (Nightmare A-)")
+                st.markdown(
+                    "#### 🌟 Ideal Best (Dream $A^+$) & Ideal Worst (Nightmare $A^-$)"
+                )
                 ideal_math_df = pd.DataFrame(
                     [topsis_res["ideal_best"], topsis_res["ideal_worst"]],
-                    index=[
-                        "Dream Option (A+) — Ideal Best",
-                        "Nightmare Option (A-) — Ideal Worst",
-                    ],
+                    index=["Dream (A+)", "Nightmare (A-)"],
                 )
+                ideal_math_df.index.name = "Solution"
                 st.dataframe(
                     ideal_math_df.style.format("{:.4f}"), use_container_width=True
                 )
