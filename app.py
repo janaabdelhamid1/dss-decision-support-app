@@ -1,7 +1,6 @@
 import numpy as np
 import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
 import streamlit as st
 from dss_engine import get_demo_data, get_random_data, run_decision_matrix, run_topsis
 
@@ -578,25 +577,7 @@ if run_btn or "show_results" in st.session_state:
                     )
 
         with tab2:
-            if dm_res:
-                st.subheader("🕸️ Multi-Criteria Profile Radar Chart (Normalized Performance)")
-                norm_radar = dm_res["normalized"]
-                fig_radar = go.Figure()
-                for alt in norm_radar.index:
-                    vals = list(norm_radar.loc[alt])
-                    vals.append(vals[0])
-                    cats = list(norm_radar.columns) + [norm_radar.columns[0]]
-                    fig_radar.add_trace(
-                        go.Scatterpolar(r=vals, theta=cats, fill="toself", name=alt)
-                    )
-                fig_radar.update_layout(
-                    polar=dict(radialaxis=dict(visible=True, range=[0, 1])),
-                    showlegend=True,
-                )
-                st.plotly_chart(fig_radar, use_container_width=True)
-
             if topsis_res:
-                st.divider()
                 st.subheader("📉 Sensitivity Analysis Across All Criteria (Weight 10% to 50%)")
                 crit_list = list(edited_df.columns)
                 for row_start in range(0, len(crit_list), 2):
@@ -619,7 +600,6 @@ if run_btn or "show_results" in st.session_state:
                                 color="Alternative",
                                 title=f"Closeness (C) vs. {crit_name} Weight (%)",
                             )
-                            # Add markers only every 5% for clean look while keeping 1% curve precision
                             for trace in fig_sens.data:
                                 trace.mode = "lines+markers"
                                 trace.marker.size = [
@@ -648,6 +628,8 @@ if run_btn or "show_results" in st.session_state:
                                     annotation_font_color="#ea580c",
                                 )
                             st.plotly_chart(fig_sens, use_container_width=True)
+            else:
+                st.info("Select **TOPSIS** in Section C to view the Sensitivity Analysis charts.")
 
         with tab3:
             if dm_res:
