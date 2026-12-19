@@ -187,14 +187,12 @@ with st.sidebar:
         st.rerun()
 
     st.divider()
-    st.subheader("👥 Team & Course Info")
+    st.subheader("ℹ️ How It Works")
     st.info(
-        "**Course:** Decision Support Systems\n\n"
-        "**Team Members:**\n"
-        "- Ahmed Ali Ahmed (29606)\n"
-        "- Jana Abdelhamid Salah (29621)\n"
-        "- Mariam Youssef Abdelhafez (29691)\n"
-        "- Mariem Hany Mohamed (29689)"
+        "1. **Define Problem:** Enter company name, alternatives & criteria.\n"
+        "2. **Input Data:** Set criteria weights & alternative values.\n"
+        "3. **Apply Methods:** Compare **Weighted Decision Matrix** & **TOPSIS**.\n"
+        "4. **Decide:** Analyze rankings, Dream ($A^+$) & Nightmare ($A^-$), and charts."
     )
 
 # ==========================================
@@ -461,13 +459,9 @@ if run_btn or "show_results" in st.session_state:
                     unsafe_allow_html=True,
                 )
 
-        # Tabs ordered by How It Works
+        # Tabs for Results, Visuals, Explanation & Math
         tab1, tab2, tab3 = st.tabs(
-            [
-                "📋 Rankings & Recommendations",
-                "📈 Visual Charts",
-                "⚙️ How It Works (Step-by-Step Math)",
-            ]
+            ["📋 Rankings & Recommendations", "📈 Visual Charts", "🧮 Step-by-Step Math"]
         )
 
         with tab1:
@@ -556,9 +550,8 @@ if run_btn or "show_results" in st.session_state:
                 st.plotly_chart(fig_radar, use_container_width=True)
 
         with tab3:
-            st.markdown("### ⚙️ How It Works: Complete Calculation Pipeline")
             if dm_res:
-                st.markdown("#### 1️⃣ Weighted Decision Matrix Steps")
+                st.markdown("### 1️⃣ Weighted Decision Matrix Intermediate Tables")
                 c_dm1, c_dm2 = st.columns(2)
                 with c_dm1:
                     st.write("**Step 1: Linear Normalized Matrix (0 to 1)**")
@@ -568,8 +561,8 @@ if run_btn or "show_results" in st.session_state:
                     st.dataframe(dm_res["weighted"], use_container_width=True)
 
             if topsis_res:
-                st.markdown("#### 2️⃣ TOPSIS Steps (Following Lecture 7)")
-                st.write("**Step 1: Raw Decision Matrix & Raw Benchmarks (Before Normalization)**")
+                st.markdown("### 2️⃣ TOPSIS Intermediate Tables (Following Lecture 7)")
+                st.write("**Step 1: Raw Dream ($A^+$) & Nightmare ($A^-$) (Before Normalization)**")
                 st.dataframe(
                     compute_raw_dream_nightmare(edited_df, current_types),
                     use_container_width=True,
