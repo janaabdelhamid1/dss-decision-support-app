@@ -79,7 +79,9 @@ st.markdown(
 # ==========================================
 def clear_input_state():
     for k in list(st.session_state.keys()):
-        if k.startswith(("alt_input_", "crit_input_", "w_box_", "t_box_", "editor_", "num_alts_", "num_crits_")):
+        if k.startswith(
+            ("alt_input_", "crit_input_", "w_box_", "t_box_", "editor_", "num_alts_", "num_crits_")
+        ):
             del st.session_state[k]
     st.session_state.widget_v = st.session_state.get("widget_v", 0) + 1
     st.session_state.editor_v = st.session_state.get("editor_v", 0) + 1
@@ -93,17 +95,13 @@ def reset_to_blank(num_alts=3, num_crits=3):
     df = pd.DataFrame(data, index=alt_names)
     df.index.name = "Alternative"
 
-    default_w = round(1.0 / num_crits, 2)
-    weights = {c: default_w for c in crit_names}
-    types = {c: "benefit" for c in crit_names}
-
     st.session_state.company_name = ""
     st.session_state.problem_desc = ""
     st.session_state.alt_names_list = alt_names
     st.session_state.crit_names_list = crit_names
     st.session_state.df = df
-    st.session_state.weights = weights
-    st.session_state.types = types
+    st.session_state.weights = {c: round(1.0 / num_crits, 2) for c in crit_names}
+    st.session_state.types = {c: "benefit" for c in crit_names}
     if "show_results" in st.session_state:
         del st.session_state["show_results"]
 
@@ -113,17 +111,15 @@ def load_novapay_demo():
     df, weights, types = get_demo_data()
     st.session_state.company_name = "NovaPay (FinTech)"
     st.session_state.problem_desc = (
-        "Selecting the optimal Cloud Infrastructure Provider to host servers and"
-        " databases with the best balance of monthly cost, migration speed,"
-        " system performance, and security compliance."
+        "Migrating core digital payment servers and databases to the optimal cloud infrastructure provider "
+        "balancing Monthly Cost, Migration Time, System Performance, and Security Compliance."
     )
     st.session_state.alt_names_list = list(df.index)
     st.session_state.crit_names_list = list(df.columns)
     st.session_state.df = df
     st.session_state.weights = weights
     st.session_state.types = types
-    if "show_results" in st.session_state:
-        del st.session_state["show_results"]
+    st.session_state.show_results = True
 
 
 def load_random_scenario():
@@ -149,18 +145,14 @@ v = st.session_state.get("widget_v", 0)
 # 3. Sidebar (Control Panel)
 # ==========================================
 with st.sidebar:
-    st.markdown("## 🎯 DecidePro DSS")
-    st.caption("Dynamic Multi-Criteria Decision System")
-    st.divider()
+    st.title("🎛️ DSS Control Panel")
+    st.markdown("Quickly test dynamic problems or load your team's case:")
 
-    st.markdown("### ⚡ Quick Actions")
-    if st.button("🧹 Clear / Start New Problem", use_container_width=True):
+    if st.button("🧹 Clear / New Blank Problem", use_container_width=True):
         reset_to_blank(3, 3)
         st.rerun()
 
-    if st.button(
-        "☁️ Load NovaPay Team Case", use_container_width=True, type="primary"
-    ):
+    if st.button("🏢 Load NovaPay Team Case", type="primary", use_container_width=True):
         load_novapay_demo()
         st.rerun()
 
@@ -169,12 +161,14 @@ with st.sidebar:
         st.rerun()
 
     st.divider()
+    st.subheader("👥 Team & Course Info")
     st.info(
-        "💡 **How to Use:**\n"
-        "1. Enter the company name and business problem (or click **Generate Random Problem**).\n"
-        "2. Set the number and names of alternatives & criteria.\n"
-        "3. Input weights, goals, and performance values.\n"
-        "4. Click **Calculate** to view rankings & insights."
+        "**Course:** Decision Support Systems\n\n"
+        "**Team Members:**\n"
+        "- Ahmed Ali Ahmed (29606)\n"
+        "- Jana Abdelhamid Salah (29621)\n"
+        "- Mariam Youssef Abdelhafez (29691)\n"
+        "- Mariem Hany Mohamed (29689)"
     )
 
 # ==========================================
@@ -183,42 +177,35 @@ with st.sidebar:
 st.markdown(
     """
 <div class="hero-banner">
-    <h1>🎯 DecidePro — Intelligent Decision Support System</h1>
-    <p>Build your decision model from scratch: Define your problem, enter alternatives & criteria, and get instant recommendations.</p>
+    <h1>🎯 DecidePro — Multi-Criteria Decision Support System</h1>
+    <p>Interactive DSS comparing <b>Weighted Decision Matrix</b> & <b>TOPSIS</b> on any business decision problem.</p>
 </div>
 """,
     unsafe_allow_html=True,
 )
 
 # ==========================================
-# 5. Section A: Problem Definition & Model Setup
+# 5. Section A: Problem Definition
 # ==========================================
-st.markdown("### 📌 A. Problem Definition & Model Setup")
-with st.container(border=True):
-    c1, c2 = st.columns([1, 2])
-    with c1:
+with st.expander("📌 Section A: Problem Definition & Model Setup", expanded=True):
+    col_a1, col_a2 = st.columns([1, 2])
+    with col_a1:
         st.session_state.company_name = st.text_input(
             "🏢 Company / Organization Name",
             value=st.session_state.company_name,
-            placeholder="e.g., NovaPay, Cairo Bank, Nile Factory...",
+            placeholder="e.g., NovaPay (FinTech)",
         )
-    with c2:
-        st.session_state.problem_desc = st.text_area(
+    with col_a2:
+        st.session_state.problem_desc = st.text_input(
             "📝 Business Problem to Solve",
             value=st.session_state.problem_desc,
-            placeholder=(
-                "Describe the decision problem (e.g., Choosing the best cloud"
-                " provider or supplier)..."
-            ),
-            height=70,
+            placeholder="e.g., Selecting the best cloud infrastructure provider...",
         )
 
-    st.divider()
-
+    st.markdown("#### Configure Alternatives & Criteria")
     col_setup1, col_setup2 = st.columns(2)
 
     with col_setup1:
-        st.markdown("**1️⃣ Alternatives Setup**")
         num_alts = st.number_input(
             "Number of Alternatives",
             min_value=2,
@@ -242,7 +229,6 @@ with st.container(border=True):
             new_alt_names.append(name if name.strip() else f"Alternative {i+1}")
 
     with col_setup2:
-        st.markdown("**2️⃣ Criteria Setup**")
         num_crits = st.number_input(
             "Number of Criteria",
             min_value=2,
@@ -263,56 +249,33 @@ with st.container(border=True):
                 value=default_cname,
                 key=f"crit_input_{v}_{j}",
             )
-            new_crit_names.append(
-                cname if cname.strip() else f"Criterion {j+1}"
-            )
+            new_crit_names.append(cname if cname.strip() else f"Criterion {j+1}")
 
-    if (
-        new_alt_names != st.session_state.alt_names_list
-        or new_crit_names != st.session_state.crit_names_list
-    ):
+    if st.button("✅ Apply Structure to Input Table", use_container_width=True):
         old_df = st.session_state.df
         updated_data = {}
-        updated_w = {}
-        updated_t = {}
-
         for j, cname in enumerate(new_crit_names):
-            old_cname = (
-                st.session_state.crit_names_list[j]
-                if j < len(st.session_state.crit_names_list)
-                else None
-            )
-            updated_w[cname] = (
-                st.session_state.weights.get(old_cname, 0.25)
-                if old_cname
-                else 0.25
-            )
-            updated_t[cname] = (
-                st.session_state.types.get(old_cname, "benefit")
-                if old_cname
-                else "benefit"
-            )
-
             col_vals = []
             for i, aname in enumerate(new_alt_names):
-                old_aname = (
-                    st.session_state.alt_names_list[i]
-                    if i < len(st.session_state.alt_names_list)
-                    else None
-                )
-                if (
-                    old_aname
-                    and old_cname
-                    and old_aname in old_df.index
-                    and old_cname in old_df.columns
-                ):
-                    col_vals.append(float(old_df.loc[old_aname, old_cname]))
+                if aname in old_df.index and cname in old_df.columns:
+                    col_vals.append(float(old_df.loc[aname, cname]))
+                elif i < len(old_df.index) and j < len(old_df.columns):
+                    col_vals.append(float(old_df.iloc[i, j]))
                 else:
                     col_vals.append(0.0)
             updated_data[cname] = col_vals
 
         new_df = pd.DataFrame(updated_data, index=new_alt_names)
         new_df.index.name = "Alternative"
+
+        updated_w = {}
+        updated_t = {}
+        for cname in new_crit_names:
+            updated_w[cname] = st.session_state.weights.get(
+                cname, round(1.0 / len(new_crit_names), 2)
+            )
+            updated_t[cname] = st.session_state.types.get(cname, "benefit")
+
         st.session_state.df = new_df
         st.session_state.weights = updated_w
         st.session_state.types = updated_t
@@ -324,9 +287,8 @@ with st.container(border=True):
 # ==========================================
 # 6. Section B: Data Input & Criteria Weights
 # ==========================================
-st.markdown("### 📊 B. Data Input & Criteria Weights")
-with st.container(border=True):
-    st.markdown("**1️⃣ Criteria Weights & Type (Benefit ↑ vs. Cost ↓):**")
+with st.expander("📊 Section B: Data Input & Criteria Weights", expanded=True):
+    st.markdown("**1️⃣ Set Criteria Weights & Direction (Benefit ↑ = Higher is better | Cost ↓ = Lower is better):**")
     cols = st.columns(len(st.session_state.crit_names_list))
     current_weights = {}
     current_types = {}
@@ -349,9 +311,7 @@ with st.container(border=True):
             t = st.selectbox(
                 "Type",
                 options=["benefit", "cost"],
-                format_func=lambda x: "Benefit (↑ Higher is better)"
-                if x == "benefit"
-                else "Cost (↓ Lower is better)",
+                format_func=lambda x: "Benefit ↑" if x == "benefit" else "Cost ↓",
                 index=0
                 if st.session_state.types.get(col_name, "benefit") == "benefit"
                 else 1,
@@ -360,19 +320,19 @@ with st.container(border=True):
             current_weights[col_name] = w
             current_types[col_name] = t
 
-    total_w = sum(current_weights.values())
-    if round(total_w, 2) == 1.0:
-        st.success(f"✅ Weights are balanced (Total = {total_w:.2f})")
+    st.session_state.weights = current_weights
+    st.session_state.types = current_types
+
+    weight_sum = sum(current_weights.values())
+    if abs(weight_sum - 1.0) < 0.001:
+        st.success(f"✅ Weights are balanced (Total = {weight_sum:.2f})")
     else:
         st.warning(
-            f"⚠️ Total Weight = {total_w:.2f} (The system will auto-normalize"
-            " weights to 1.00 during calculation)."
+            f"⚠️ Total weights = {weight_sum:.2f} (System will automatically normalize weights to sum to 1.00)."
         )
 
-    st.divider()
     st.markdown(
-        "**2️⃣ Enter Values for Each Alternative (Cost, Quality, Time, Risk,"
-        " etc.):**"
+        "**2️⃣ Enter Values for Each Alternative (Cost, Quality, Time, Risk, etc.):**"
     )
     edited_df = st.data_editor(
         st.session_state.df,
@@ -383,20 +343,21 @@ with st.container(border=True):
 # ==========================================
 # 7. Section C: Apply Decision Techniques
 # ==========================================
-st.markdown("### ⚙️ C. Apply Decision Techniques")
-with st.container(border=True):
-    col_m1, col_m2 = st.columns([3, 1])
-    with col_m1:
-        selected_methods = st.multiselect(
-            "Select Two Techniques to Apply & Compare:",
-            options=["Weighted Decision Matrix", "TOPSIS"],
-            default=["Weighted Decision Matrix", "TOPSIS"],
-        )
-    with col_m2:
-        st.markdown("<br>", unsafe_allow_html=True)
-        run_btn = st.button(
-            "🚀 Calculate", type="primary", use_container_width=True
-        )
+st.markdown("### ⚙️ Section C: Apply Decision Techniques")
+col_c1, col_c2 = st.columns([3, 1])
+with col_c1:
+    selected_methods = st.multiselect(
+        "Select Decision-Making Techniques to Compare:",
+        options=["Weighted Decision Matrix", "TOPSIS"],
+        default=["Weighted Decision Matrix", "TOPSIS"],
+    )
+with col_c2:
+    st.markdown("<br>", unsafe_allow_html=True)
+    run_btn = st.button("🚀 Calculate & Rank", type="primary", use_container_width=True)
+
+if run_btn:
+    st.session_state.df = edited_df
+    st.session_state.show_results = True
 
 # ==========================================
 # 8. Section D: Results & Recommendation
@@ -408,19 +369,17 @@ if run_btn or "show_results" in st.session_state:
             " clicking Calculate (or use the sidebar buttons to load a case)."
         )
     elif not selected_methods:
-        st.error("⚠️ Please select at least one decision technique.")
+        st.warning("⚠️ Please select at least one decision-making technique.")
     else:
-        st.session_state.show_results = True
-        st.session_state.df = edited_df
-        st.session_state.weights = current_weights
-        st.session_state.types = current_types
-
-        comp_title = (
-            st.session_state.company_name
+        st.divider()
+        company_title = (
+            st.session_state.company_name.strip()
             if st.session_state.company_name.strip()
-            else "Your Organization"
+            else "Organization"
         )
-        st.markdown(f"### 🏆 D. Results & Recommendation for {comp_title}")
+        st.markdown(f"## 🏆 Section D: Results & Recommendation for {company_title}")
+        if st.session_state.problem_desc.strip():
+            st.caption(f"**Decision Context:** {st.session_state.problem_desc}")
 
         dm_res = (
             run_decision_matrix(edited_df, current_weights, current_types)
@@ -433,59 +392,58 @@ if run_btn or "show_results" in st.session_state:
             else None
         )
 
-        # Winner Cards
-        card_cols = st.columns(len(selected_methods))
-        idx = 0
+        # Winner Banner Cards
+        win_cols = st.columns(len(selected_methods))
+        col_idx = 0
         if dm_res:
-            best_dm = dm_res["best"]
-            score_dm = dm_res["result"].loc[best_dm, "Score"]
-            with card_cols[idx]:
+            with win_cols[col_idx]:
+                best_dm = dm_res["best"]
+                score_dm = dm_res["result"].loc[best_dm, "Score"]
                 st.markdown(
                     f"""
                 <div class="winner-card">
-                    <span class="winner-badge">Weighted Decision Matrix — #1 Best Choice</span>
+                    <span class="winner-badge">Weighted Decision Matrix Winner</span>
                     <div class="winner-title">🥇 {best_dm}</div>
-                    <div class="winner-sub">Total Weighted Score: <b>{score_dm:.4f}</b> ({score_dm*100:.1f}%)</div>
+                    <div class="winner-sub">Weighted Score: <b>{score_dm:.4f}</b> (Highest overall linear score)</div>
                 </div>
                 """,
                     unsafe_allow_html=True,
                 )
-            idx += 1
+            col_idx += 1
 
         if topsis_res:
-            best_tp = topsis_res["best"]
-            score_tp = topsis_res["result"].loc[best_tp, "C (Closeness)"]
-            with card_cols[idx]:
+            with win_cols[col_idx]:
+                best_tp = topsis_res["best"]
+                c_tp = topsis_res["result"].loc[best_tp, "C (Closeness)"]
                 st.markdown(
                     f"""
-                <div class="winner-card" style="background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%); box-shadow: 0 8px 20px -4px rgba(37, 99, 235, 0.35);">
-                    <span class="winner-badge">TOPSIS Method — #1 Best Choice</span>
+                <div class="winner-card" style="background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);">
+                    <span class="winner-badge">TOPSIS Winner</span>
                     <div class="winner-title">🥇 {best_tp}</div>
-                    <div class="winner-sub">Closeness Coefficient (C): <b>{score_tp:.4f}</b> ({score_tp*100:.1f}%)</div>
+                    <div class="winner-sub">Closeness Coefficient (C): <b>{c_tp:.4f}</b> (Closest to Dream A+ & farthest from Nightmare A-)</div>
                 </div>
                 """,
                     unsafe_allow_html=True,
                 )
 
-        tab1, tab2, tab3 = st.tabs([
-            "📊 Rankings & Charts",
-            "⚖️ Comparison & Explanation",
-            "🧮 Step-by-Step Math",
-        ])
+        # Tabs for Results, Visuals, Explanation & Math
+        tab1, tab2, tab3 = st.tabs(
+            ["📋 Rankings & Dream/Nightmare", "📈 Visual Charts", "🧮 Step-by-Step Math"]
+        )
 
         with tab1:
             r_cols = st.columns(len(selected_methods))
             c_i = 0
             if dm_res:
                 with r_cols[c_i]:
-                    st.markdown("#### Weighted Decision Matrix Ranking")
+                    st.subheader("1️⃣ Weighted Decision Matrix Ranking")
                     st.dataframe(dm_res["result"], use_container_width=True)
                     fig1 = px.bar(
                         dm_res["result"].reset_index(),
                         x="Alternative",
                         y="Score",
-                        color="Alternative",
                         text="Score",
+                        color="Alternative",
                         title="Decision Matrix Score Comparison",
                     )
                     fig1.update_traces(textposition="outside")
@@ -497,14 +455,27 @@ if run_btn or "show_results" in st.session_state:
 
             if topsis_res:
                 with r_cols[c_i]:
-                    st.markdown("#### TOPSIS Ranking")
+                    st.subheader("2️⃣ TOPSIS Ranking (Dream A+ vs Nightmare A-)")
                     st.dataframe(topsis_res["result"], use_container_width=True)
+
+                    st.markdown("##### 🌟 Ideal Solutions: Dream (A+) & Nightmare (A-)")
+                    ideal_df = pd.DataFrame(
+                        [topsis_res["ideal_best"], topsis_res["ideal_worst"]],
+                        index=[
+                            "Dream Option (A+) — Best",
+                            "Nightmare Option (A-) — Worst",
+                        ],
+                    )
+                    st.dataframe(
+                        ideal_df.style.format("{:.4f}"), use_container_width=True
+                    )
+
                     fig2 = px.bar(
                         topsis_res["result"].reset_index(),
                         x="Alternative",
                         y="C (Closeness)",
-                        color="Alternative",
                         text="C (Closeness)",
+                        color="Alternative",
                         title="TOPSIS Closeness Coefficient (C)",
                     )
                     fig2.update_traces(textposition="outside")
@@ -513,21 +484,30 @@ if run_btn or "show_results" in st.session_state:
                     )
                     st.plotly_chart(fig2, use_container_width=True)
 
+            if dm_res and topsis_res:
+                st.subheader("🧠 Joint Analytical Recommendation & Comparison")
+                if dm_res["best"] == topsis_res["best"]:
+                    st.success(
+                        f"**Unanimous Decision:** Both Weighted Decision Matrix and TOPSIS recommend **{dm_res['best']}** as the #1 choice."
+                    )
+                else:
+                    st.info(
+                        f"**Different Winners Explained:**\n"
+                        f"- **Weighted Decision Matrix** favors **{dm_res['best']}** because linear addition allows a strong advantage in one criterion (such as low cost) to compensate for weaker scores in others.\n"
+                        f"- **TOPSIS** favors **{topsis_res['best']}** because it measures Euclidean distance to the **Dream ($A^+$)** and **Nightmare ($A^-$)** solutions, penalizing sharp weaknesses on heavily weighted criteria."
+                    )
+
+        with tab2:
             if dm_res:
-                st.markdown(
-                    "#### 🕸️ Multi-Criteria Profile (Normalized Radar Chart)"
-                )
-                norm_data = dm_res["normalized"].reset_index()
+                st.subheader("🕸️ Multi-Criteria Profile Radar Chart (Normalized Performance)")
+                norm_radar = dm_res["normalized"]
                 fig_radar = go.Figure()
-                categories = list(edited_df.columns)
-                for _, row in norm_data.iterrows():
+                for alt in norm_radar.index:
+                    vals = list(norm_radar.loc[alt])
+                    vals.append(vals[0])
+                    cats = list(norm_radar.columns) + [norm_radar.columns[0]]
                     fig_radar.add_trace(
-                        go.Scatterpolar(
-                            r=[row[c] for c in categories],
-                            theta=categories,
-                            fill="toself",
-                            name=row["Alternative"],
-                        )
+                        go.Scatterpolar(r=vals, theta=cats, fill="toself", name=alt)
                     )
                 fig_radar.update_layout(
                     polar=dict(radialaxis=dict(visible=True, range=[0, 1])),
@@ -535,77 +515,35 @@ if run_btn or "show_results" in st.session_state:
                 )
                 st.plotly_chart(fig_radar, use_container_width=True)
 
-        with tab2:
-            if dm_res and topsis_res:
-                comp_df = pd.DataFrame({
-                    "DM Score": dm_res["result"]["Score"],
-                    "DM Rank": dm_res["result"]["Rank"],
-                    "TOPSIS Closeness (C)": topsis_res["result"][
-                        "C (Closeness)"
-                    ],
-                    "TOPSIS Rank": topsis_res["result"]["Rank"],
-                })
-                st.dataframe(comp_df, use_container_width=True)
-
-                if dm_res["best"] != topsis_res["best"]:
-                    st.info(
-                        "### 💡 Why Did the Two Techniques Produce Different"
-                        " Top Choices?\n\n"
-                        f"* **Weighted Decision Matrix** selected"
-                        f" **{dm_res['best']}** because linear additive"
-                        " scoring heavily rewards strong performance in"
-                        " low-cost/fast-time criteria, compensating for weaker"
-                        " scores in other areas.\n"
-                        f"* **TOPSIS** selected **{topsis_res['best']}**"
-                        " because it measures the geometric Euclidean distance"
-                        " from both the Ideal Best (Dream A+) and Ideal Worst"
-                        " (Nightmare A-) solutions, penalizing alternatives"
-                        " that underperform in high-weight critical"
-                        " criteria.\n\n"
-                        f"### 🎯 Final Recommendation for {comp_title}:\n"
-                        f"We recommend adopting the **TOPSIS decision"
-                        f" ({topsis_res['best']})** as it provides the most"
-                        " balanced trade-off and minimizes operational risk"
-                        " across critical criteria."
-                    )
-                else:
-                    st.success(
-                        "### 🎯 Full Consensus Across Both Techniques!\n"
-                        f"Both Weighted Decision Matrix and TOPSIS agree that"
-                        f" **{dm_res['best']}** is the optimal choice for"
-                        f" {comp_title}."
-                    )
-            else:
-                st.warning(
-                    "Select both techniques above to view the side-by-side"
-                    " comparison and joint recommendation."
-                )
-
         with tab3:
             if dm_res:
-                st.markdown("#### 1️⃣ Decision Matrix Intermediate Tables")
-                c_a, c_b = st.columns(2)
-                with c_a:
-                    st.caption("Normalized Matrix (0 to 1)")
+                st.markdown("### 1️⃣ Weighted Decision Matrix Intermediate Tables")
+                c_dm1, c_dm2 = st.columns(2)
+                with c_dm1:
+                    st.write("**Normalized Matrix (0 to 1):**")
                     st.dataframe(dm_res["normalized"], use_container_width=True)
-                with c_b:
-                    st.caption("Weighted Normalized Matrix")
+                with c_dm2:
+                    st.write("**Weighted Matrix:**")
                     st.dataframe(dm_res["weighted"], use_container_width=True)
+
             if topsis_res:
-                st.markdown("#### 2️⃣ TOPSIS Intermediate Tables & Ideal Solutions")
-                c_c, c_d = st.columns(2)
-                with c_c:
-                    st.caption("Vector Normalized Matrix")
-                    st.dataframe(
-                        topsis_res["normalized"], use_container_width=True
-                    )
-                with c_d:
-                    st.caption("Weighted Normalized Matrix")
+                st.markdown("### 2️⃣ TOPSIS Intermediate Tables")
+                c_tp1, c_tp2 = st.columns(2)
+                with c_tp1:
+                    st.write("**Vector Normalized Matrix:**")
+                    st.dataframe(topsis_res["normalized"], use_container_width=True)
+                with c_tp2:
+                    st.write("**Weighted Normalized Matrix:**")
                     st.dataframe(topsis_res["weighted"], use_container_width=True)
-                c_e, c_f = st.columns(2)
-                with c_e:
-                    st.success("**Ideal Best (Dream A+):**")
-                    st.write(topsis_res["ideal_best"])
-                with c_f:
-                    st.error("**Ideal Worst (Nightmare A-):**")
-                    st.write(topsis_res["ideal_worst"])
+
+                st.markdown("#### 🌟 Ideal Best (Dream A+) & Ideal Worst (Nightmare A-)")
+                ideal_math_df = pd.DataFrame(
+                    [topsis_res["ideal_best"], topsis_res["ideal_worst"]],
+                    index=[
+                        "Dream Option (A+) — Ideal Best",
+                        "Nightmare Option (A-) — Ideal Worst",
+                    ],
+                )
+                st.dataframe(
+                    ideal_math_df.style.format("{:.4f}"), use_container_width=True
+                )
