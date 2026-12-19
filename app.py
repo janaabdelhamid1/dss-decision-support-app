@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -159,6 +160,36 @@ def compute_raw_dream_nightmare(df, criteria_types):
     )
     raw_ideal_df.index.name = "Benchmark"
     return raw_ideal_df
+
+
+def compute_sensitivity_data(df, base_weights, criteria_types, target_crit):
+    total_base = sum(base_weights.values())
+    norm_base = {c: w / total_base for c, w in base_weights.items()}
+    other_crits = [c for c in df.columns if c != target_crit]
+    other_sum = sum(norm_base[c] for c in other_crits)
+
+    weight_steps = list(range(10, 55, 5))  # 10% to 50%
+    rows = []
+    for pct in weight_steps:
+        w_target = pct / 100.0
+        rem = 1.0 - w_target
+        sim_weights = {target_crit: w_target}
+        for c in other_crits:
+            if other_sum > 0:
+                sim_weights[c] = rem * (norm_base[c] / other_sum)
+            else:
+                sim_weights[c] = rem / len(other_crits)
+
+        sim_res = run_topsis(df, sim_weights, criteria_types)["result"]
+        for alt in df.index:
+            rows.append(
+                {
+                    "Weight (%)": pct,
+                    "Alternative": alt,
+                    "Closeness C": float(sim_res.loc[alt, "C (Closeness)"]),
+                }
+            )
+    return pd.DataFrame(rows), norm_base[target_crit] * 100.0
 
 
 if "initialized" not in st.session_state:
@@ -548,6 +579,41 @@ if run_btn or "show_results" in st.session_state:
                     showlegend=True,
                 )
                 st.plotly_chart(fig_radar, use_container_width=True)
+
+            if topsis_res:
+                st.divider()
+                st.subheader("📉 Sensitivity Analysis: How Closeness (C) Changes with Criterion Weight")
+                sens_crit = st.selectbox(
+                    "Select Criterion to Vary Weight (10% to 50%):",
+                    options=list(edited_df.columns),
+                    index=0,
+                )
+                sens_df, current_pct = compute_sensitivity_data(
+                    edited_df, current_weights, current_types, sens_crit
+                )
+                fig_sens = px.line(
+                    sens_df,
+                    x="Weight (%)",
+                    y="Closeness C",
+                    color="Alternative",
+                    markers=True,
+                    title=f"How TOPSIS Closeness Coefficient (C) Changes with Weight of {sens_crit} (%)",
+                )
+                fig_sens.update_traces(line=dict(width=3), marker=dict(size=8))
+                fig_sens.update_layout(
+                    yaxis=dict(range=[0, 1.05]),
+                    xaxis=dict(tickmode="linear", tick0=10, dtick=5),
+                    legend=dict(orientation="h", yanchor="bottom", y=-0.25, xanchor="left", x=0),
+                )
+                if 10 <= current_pct <= 50:
+                    fig_sens.add_vline(
+                        x=current_pct,
+                        line_dash="dash",
+                        line_color="#ea580c",
+                        annotation_text=f"Current Weight ≈ {current_pct:.0f}%",
+                        annotation_position="top right",
+                    )
+                st.plotly_chart(fig_sens, use_container_width=True)
 
         with tab3:
             if dm_res:
