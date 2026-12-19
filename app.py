@@ -563,7 +563,48 @@ if run_btn or "show_results" in st.session_state:
                     )
 
         with tab2:
+            # Individual graph for each alternative across all criteria
+            st.subheader("📊 Individual Performance Graph per Alternative (Normalized 0–1)")
+            norm_alt_df = pd.DataFrame(index=edited_df.index)
+            for col in edited_df.columns:
+                if current_types.get(col, "benefit") == "benefit":
+                    norm_alt_df[col] = edited_df[col] / edited_df[col].max()
+                else:
+                    norm_alt_df[col] = edited_df[col].min() / edited_df[col]
+
+            alt_list = list(norm_alt_df.index)
+            palette = px.colors.qualitative.Set2
+            for row_start in range(0, len(alt_list), 2):
+                row_alts = alt_list[row_start : row_start + 2]
+                alt_cols = st.columns(len(row_alts))
+                for idx_in_row, alt_name in enumerate(row_alts):
+                    with alt_cols[idx_in_row]:
+                        alt_scores = norm_alt_df.loc[alt_name].round(3)
+                        single_df = pd.DataFrame(
+                            {
+                                "Criterion": alt_scores.index,
+                                "Normalized Score": alt_scores.values,
+                            }
+                        )
+                        bar_color = palette[(row_start + idx_in_row) % len(palette)]
+                        fig_single = px.bar(
+                            single_df,
+                            x="Criterion",
+                            y="Normalized Score",
+                            text="Normalized Score",
+                            title=f"📌 {alt_name} — Criteria Breakdown",
+                            color_discrete_sequence=[bar_color],
+                        )
+                        fig_single.update_traces(textposition="outside")
+                        fig_single.update_layout(
+                            showlegend=False,
+                            yaxis=dict(range=[0, 1.15]),
+                            xaxis_title="",
+                        )
+                        st.plotly_chart(fig_single, use_container_width=True)
+
             if dm_res:
+                st.divider()
                 st.subheader("🕸️ Multi-Criteria Profile Radar Chart (Normalized Performance)")
                 norm_radar = dm_res["normalized"]
                 fig_radar = go.Figure()
