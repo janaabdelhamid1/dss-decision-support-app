@@ -438,10 +438,25 @@ if run_btn or "show_results" in st.session_state:
 
         # Tabs for Results, Visuals, Explanation & Math
         tab1, tab2, tab3 = st.tabs(
-            ["📋 Rankings & Dream/Nightmare", "📈 Visual Charts", "🧮 Step-by-Step Math"]
+            ["📋 Dream/Nightmare & Rankings", "📈 Visual Charts", "🧮 Step-by-Step Math"]
         )
 
         with tab1:
+            # Step 4 of TOPSIS comes FIRST before final ranking: Dream (A+) & Nightmare (A-)
+            if topsis_res:
+                st.markdown(
+                    "#### 🌟 Step 1: TOPSIS Ideal Solutions — Dream ($A^+$) & Nightmare ($A^-$)"
+                )
+                ideal_df = pd.DataFrame(
+                    [topsis_res["ideal_best"], topsis_res["ideal_worst"]],
+                    index=["Dream (A+)", "Nightmare (A-)"],
+                )
+                ideal_df.index.name = "Solution"
+                st.dataframe(
+                    ideal_df.style.format("{:.4f}"), use_container_width=True
+                )
+                st.divider()
+
             r_cols = st.columns(len(selected_methods))
             c_i = 0
             if dm_res:
@@ -465,7 +480,7 @@ if run_btn or "show_results" in st.session_state:
 
             if topsis_res:
                 with r_cols[c_i]:
-                    st.subheader("2️⃣ TOPSIS Ranking")
+                    st.subheader("2️⃣ TOPSIS Distances & Final Ranking")
                     st.dataframe(topsis_res["result"], use_container_width=True)
                     fig2 = px.bar(
                         topsis_res["result"].reset_index(),
@@ -480,19 +495,6 @@ if run_btn or "show_results" in st.session_state:
                         showlegend=False, yaxis=dict(range=[0, 1.1])
                     )
                     st.plotly_chart(fig2, use_container_width=True)
-
-            if topsis_res:
-                st.markdown(
-                    "#### 🌟 TOPSIS Ideal Solutions: Dream ($A^+$) & Nightmare ($A^-$)"
-                )
-                ideal_df = pd.DataFrame(
-                    [topsis_res["ideal_best"], topsis_res["ideal_worst"]],
-                    index=["Dream (A+)", "Nightmare (A-)"],
-                )
-                ideal_df.index.name = "Solution"
-                st.dataframe(
-                    ideal_df.style.format("{:.4f}"), use_container_width=True
-                )
 
             if dm_res and topsis_res:
                 st.subheader("🧠 Joint Analytical Recommendation & Comparison")
@@ -540,14 +542,14 @@ if run_btn or "show_results" in st.session_state:
                 st.markdown("### 2️⃣ TOPSIS Intermediate Tables")
                 c_tp1, c_tp2 = st.columns(2)
                 with c_tp1:
-                    st.write("**Vector Normalized Matrix:**")
+                    st.write("**Step 2: Vector Normalized Matrix:**")
                     st.dataframe(topsis_res["normalized"], use_container_width=True)
                 with c_tp2:
-                    st.write("**Weighted Normalized Matrix:**")
+                    st.write("**Step 3: Weighted Normalized Matrix:**")
                     st.dataframe(topsis_res["weighted"], use_container_width=True)
 
                 st.markdown(
-                    "#### 🌟 Ideal Best (Dream $A^+$) & Ideal Worst (Nightmare $A^-$)"
+                    "#### 🌟 Step 4: Ideal Best (Dream $A^+$) & Ideal Worst (Nightmare $A^-$)"
                 )
                 ideal_math_df = pd.DataFrame(
                     [topsis_res["ideal_best"], topsis_res["ideal_worst"]],
